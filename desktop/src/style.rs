@@ -12,6 +12,28 @@ pub(super) enum Layout {
     Compact,
 }
 
+impl Layout {
+    pub(super) fn for_width(width: Pixels) -> Self {
+        if width >= px(WIDE_LAYOUT) {
+            Self::Wide
+        } else {
+            Self::Compact
+        }
+    }
+
+    pub(super) fn list_width(self) -> f32 {
+        match self {
+            Self::Wide => 310.,
+            Self::Compact => 270.,
+        }
+    }
+
+    pub(super) fn reader_width(self, viewport: Pixels) -> Pixels {
+        let rail = if self == Self::Wide { RAIL_WIDTH } else { 0. };
+        viewport - px(rail + self.list_width())
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Tone {
     Neutral,

@@ -2,6 +2,8 @@ use super::{style::*, *};
 use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::{ActiveTheme, Disableable, IconName, Sizable, input::Input, text::TextView};
 
+const READER_INSET: f32 = 24.;
+
 fn empty(heading: &str, detail: &str, cx: &App) -> Div {
     column()
         .size_full()
@@ -65,7 +67,7 @@ impl Inbox {
         let header = column()
             .flex_shrink_0()
             .gap_3()
-            .px_6()
+            .px(px(READER_INSET))
             .pt_5()
             .pb_4()
             .child(
@@ -143,7 +145,7 @@ impl Inbox {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .px_6()
+                    .px(px(READER_INSET))
                     .py_5()
                     .child(div().w_full().child(content).with_animation(
                         ("reveal", self.generation * 3 + self.tab as u64),
@@ -156,9 +158,11 @@ impl Inbox {
     }
 
     fn overview(&self, detail: &Detail, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let viewport = window.viewport_size().width;
+        let width = Layout::for_width(viewport).reader_width(viewport);
         let mut metrics = div()
             .flex()
-            .w_full()
+            .w(width - px(2. * READER_INSET))
             .border_1()
             .border_color(line(cx))
             .rounded_lg()
@@ -187,13 +191,7 @@ impl Inbox {
                     .gap_1()
                     .when(i > 0, |d| d.border_l_1().border_color(line(cx)))
                     .child(muted(cx).text_xs().whitespace_nowrap().child(label))
-                    .child(
-                        div()
-                            .text_xl()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(tone.ink(cx))
-                            .child(value),
-                    ),
+                    .child(metric_value(value, tone.ink(cx))),
             );
         }
         let ci = check_tone(&detail.ci.state);
@@ -470,11 +468,7 @@ impl Inbox {
 
 impl Render for Inbox {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let layout = if window.viewport_size().width >= px(WIDE_LAYOUT) {
-            Layout::Wide
-        } else {
-            Layout::Compact
-        };
+        let layout = Layout::for_width(window.viewport_size().width);
         column()
             .size_full()
             .bg(paper(cx))
@@ -506,7 +500,7 @@ impl Render for Inbox {
                     .flex_1()
                     .min_h_0()
                     .when(layout == Layout::Wide, |d| d.child(self.queues(layout, cx)))
-                    .child(self.sidebar(if layout == Layout::Wide { 310. } else { 270. }, cx))
+                    .child(self.sidebar(layout.list_width(), cx))
                     .child(self.pane(window, cx)),
             )
     }
@@ -545,4 +539,28 @@ fn diff_text(patch: &str, cx: &App) -> StyledText {
         ));
     }
     StyledText::new(patch.to_owned()).with_highlights(highlights)
+}
+
+fn metric_value(value: String, color: Hsla) -> Div {
+    div()
+        .whitespace_nowrap()
+        .text_xl()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(color)
+        .child(value)
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::metric_value;
+    use gpui::{Styled, WhiteSpace, black};
+
+    #[test]
+    fn keeps_diff_counts_on_one_line() {
+        let mut value = metric_value("+516".into(), black());
+        assert_eq!(
+            value.style().text.as_ref().and_then(|s| s.white_space),
+            Some(WhiteSpace::Nowrap)
+        );
+    }
 }
