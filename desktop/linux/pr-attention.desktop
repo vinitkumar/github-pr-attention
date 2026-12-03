@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PR Attention
+Comment=Review GitHub pull requests
+Exec=pr-attention-desktop
+Icon=pr-attention
+Categories=Development;
+Terminal=false

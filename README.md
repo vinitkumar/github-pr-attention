@@ -1,10 +1,49 @@
 # GitHub PR Attention
 
-A terminal inbox and report CLI for GitHub pull requests that need your attention.
+A native desktop inbox, terminal inbox, and report CLI for GitHub pull requests that need your attention.
 
 `pr-attention` collects open pull requests where you are requested for review,
 assigned, mentioned, or the author. Use the TUI for hands-on review, or emit a
 text/JSON report for scripts, status checks, and daily planning.
+
+## Desktop app
+
+Download the macOS ZIP or Linux AppImage for your architecture from the
+[GitHub releases](https://github.com/vinitkumar/github-pr-attention/releases).
+On macOS, unzip and move PR Attention to Applications. The macOS builds are
+ad-hoc signed. On Linux, make the AppImage executable and launch it on a
+Vulkan-capable X11 or Wayland desktop.
+
+### Building on macOS
+
+Build with stable Rust, Go 1.26.2 or newer, and Xcode with the Metal toolchain.
+From the repository root:
+
+```sh
+make desktop
+open "desktop/target/PR Attention.app"
+```
+
+The local app bundle includes the Rust GPUI interface and the Go GitHub client.
+It uses your existing `gh auth login` session for github.com. To use an
+environment token, set `GITHUB_TOKEN` or `GH_TOKEN` and launch the executable
+from that shell:
+
+```sh
+"desktop/target/PR Attention.app/Contents/MacOS/pr-attention-desktop"
+```
+
+Choose a queue, search by repository, PR number, author, or title, and select a
+pull request to read its description, CI checks, and file patches. Use ⌘F to
+search, ⌥↑ / ⌥↓ to move between PRs, and ⌘R to refresh. The review form
+supports comments, approvals, change requests, squash merges, and closing.
+Reviews and merges include the commit you inspected.
+
+### Building on Linux
+
+Install the native packages listed in [.github/workflows/desktop.yml](.github/workflows/desktop.yml),
+then run `desktop/linux/package.sh` from the repository root. The script writes
+the AppImage to `desktop/target/`. Linux uses Ctrl+F, Ctrl+R, and Alt+↑ / Alt+↓.
 
 ## Screenshots
 

@@ -320,6 +320,11 @@ func (c *Client) AddComment(ctx context.Context, owner, repo string, number int,
 }
 
 func (c *Client) SubmitReview(ctx context.Context, owner, repo string, number int, event ReviewEvent, body string) error {
+	return c.ReviewAt(ctx, owner, repo, number, event, body, "")
+}
+
+// ReviewAt attaches a review to the commit displayed in the desktop app.
+func (c *Client) ReviewAt(ctx context.Context, owner, repo string, number int, event ReviewEvent, body, sha string) error {
 	if event != ReviewApprove && event != ReviewRequestChanges && event != ReviewComment {
 		return fmt.Errorf("unsupported review event %q", event)
 	}
@@ -328,6 +333,9 @@ func (c *Client) SubmitReview(ctx context.Context, owner, repo string, number in
 		return errors.New("requesting changes requires a body")
 	}
 	payload := map[string]string{"event": string(event)}
+	if sha != "" {
+		payload["commit_id"] = sha
+	}
 	if body != "" {
 		payload["body"] = body
 	}
@@ -335,7 +343,15 @@ func (c *Client) SubmitReview(ctx context.Context, owner, repo string, number in
 }
 
 func (c *Client) Merge(ctx context.Context, owner, repo string, number int) error {
+	return c.MergeAt(ctx, owner, repo, number, "")
+}
+
+// MergeAt lets GitHub reject the merge if the reviewed head changed.
+func (c *Client) MergeAt(ctx context.Context, owner, repo string, number int, sha string) error {
 	payload := map[string]string{"merge_method": "squash"}
+	if sha != "" {
+		payload["sha"] = sha
+	}
 	return c.do(ctx, http.MethodPut, c.repoEndpoint(owner, repo, "pulls", fmt.Sprint(number), "merge"), payload, nil)
 }
 

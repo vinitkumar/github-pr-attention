@@ -1,0 +1,80 @@
+name: Desktop bundles
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: rustup update stable && rustup default stable
+      - name: Install build and rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev cmake pkg-config libasound2-dev libfontconfig-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev libvulkan-dev libzstd-dev xvfb xdotool xauth dbus-x11 mesa-vulkan-drivers file squashfs-tools
+      - run: go test ./...
+      - run: cargo test --manifest-path desktop/Cargo.toml --locked --release
+      - run: desktop/linux/package.sh
+      - name: Confirm the packaged app opens an X11 window
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          "$GITHUB_WORKSPACE/desktop/target/PR-Attention-linux-${{ matrix.arch }}.AppImage" --appimage-extract >/dev/null
+          xvfb-run -a dbus-run-session -- bash -eu -c '
+            ./squashfs-root/AppRun &
+            app=$!
+            trap "kill $app 2>/dev/null || true" EXIT
+            timeout 40 xdotool search --sync --onlyvisible --name "^PR Attention$"
+            kill -0 "$app"
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: desktop/target/*.AppImage
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: rustup update stable && rustup default stable
+      - run: go test ./...
+      - run: cargo test --manifest-path desktop/Cargo.toml --release --locked --features gpui/runtime_shaders
+      - run: make desktop FEATURES=gpui/runtime_shaders
+      - name: Verify and archive the app
+        run: |
+          app="desktop/target/PR Attention.app"
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/pr-attention-desktop" -verify_arch "${{ matrix.arch }}"
+          ditto -c -k --keepParent "$app" "PR-Attention-macOS-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: PR-Attention-macOS-*.zip
+          if-no-files-found: error
