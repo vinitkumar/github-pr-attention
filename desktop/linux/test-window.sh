@@ -4,7 +4,14 @@ set -euo pipefail
 openbox >/dev/null 2>&1 &
 wm=$!
 app=""
-trap 'kill "${app:-}" "$wm" 2>/dev/null || true' EXIT
+cleanup() {
+    if [[ $? -ne 0 && -n "${RUNNER_TEMP:-}" ]]; then
+        xwininfo -root -tree || true
+        import -window root "$RUNNER_TEMP/desktop-smoke.png" || true
+    fi
+    kill "${app:-}" "$wm" 2>/dev/null || true
+}
+trap cleanup EXIT
 timeout 10 bash -c 'until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; do sleep 0.1; done'
 "$1" &
 app=$!

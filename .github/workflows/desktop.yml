@@ -29,39 +29,66 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Stage the window test
-        run: cp desktop/linux/test-window.sh "$RUNNER_TEMP/test-window.sh"
-      - uses: actions/checkout@v4
-        if: inputs.release_tag
         with:
-          ref: refs/tags/${{ inputs.release_tag }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - run: rustup update stable && rustup default stable
-      - name: Install build and rendering dependencies
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang libclang-dev cmake pkg-config libasound2-dev libfontconfig-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev libvulkan-dev libzstd-dev xvfb openbox imagemagick x11-utils xdotool xauth dbus-x11 mesa-vulkan-drivers file squashfs-tools
+          sudo apt-get install -y build-essential clang libclang-dev cmake pkg-config libasound2-dev libfontconfig-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev libvulkan-dev libzstd-dev file squashfs-tools
       - run: go test ./...
       - run: cargo test --manifest-path desktop/Cargo.toml --locked --release
       - run: desktop/linux/package.sh
-      - name: Verify the packaged app and drag its X11 window
-        run: |
-          mkdir -p "$RUNNER_TEMP/smoke"
-          cd "$RUNNER_TEMP/smoke"
-          "$GITHUB_WORKSPACE/desktop/target/PR-Attention-linux-${{ matrix.arch }}.AppImage" --appimage-extract >/dev/null
-          if compgen -G 'squashfs-root/usr/lib/libxkbcommon*.so*' >/dev/null; then
-            echo "The AppImage must use the host keyboard libraries" >&2
-            exit 1
-          fi
-          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- \
-            "$RUNNER_TEMP/test-window.sh" ./squashfs-root/AppRun
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
           path: desktop/target/*.AppImage
           if-no-files-found: error
+
+  linux-smoke:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+      - name: Install display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox imagemagick x11-utils xdotool xauth dbus-x11 mesa-vulkan-drivers libxkbcommon-x11-0 libx11-xcb1 libxcb-shape0 libxcb-xfixes0 libwayland-client0 fonts-dejavu-core
+      - name: Verify the packaged app and drag its X11 window
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          app="$GITHUB_WORKSPACE/PR-Attention-linux-${{ matrix.arch }}.AppImage"
+          chmod +x "$app"
+          "$app" --appimage-extract >/dev/null
+          if compgen -G 'squashfs-root/usr/lib/libxkbcommon*.so*' >/dev/null; then
+            echo "The AppImage must use the host keyboard libraries" >&2
+            exit 1
+          fi
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- \
+            "$GITHUB_WORKSPACE/desktop/linux/test-window.sh" ./squashfs-root/AppRun
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-display-${{ matrix.arch }}
+          path: ${{ runner.temp }}/desktop-smoke.png
+          if-no-files-found: ignore
 
   macos:
     strategy:
@@ -99,7 +126,7 @@ jobs:
 
   publish:
     if: github.event_name == 'release'
-    needs: [linux, macos]
+    needs: [linux-smoke, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
