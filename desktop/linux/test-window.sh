@@ -14,12 +14,29 @@ xdotool windowactivate --sync "$window"
 origin() {
     xwininfo -id "$window" | awk '/Absolute upper-left [XY]:/ {print $NF}' | xargs
 }
-before=$(origin)
-xdotool mousemove --window "$window" 380 32 mousedown 1 sleep 0.2 \
-    mousemove_relative -- 12 10 sleep 0.2 mousemove_relative -- 70 40 sleep 0.2 mouseup 1
-after=$(origin)
-if [[ "$before" == "$after" ]]; then
-    echo "Dragging the inbox header left the window at $before" >&2
+# X11 maps the window before GPUI finishes painting and accepting pointer events.
+# Wait for the purple inbox icon in the actual client window.
+ready=0
+for ((attempt=0; attempt<40; attempt++)); do
+    ready=$(import -window "$window" -crop 72x60+10+8 +repage \
+        -fx 'b>0.6 && b>r+0.18 && b>g+0.22 ? 1 : 0' -format '%[fx:maxima]' info:)
+    [[ "$ready" == 1 ]] && break
+    sleep 0.5
+done
+if [[ "$ready" != 1 ]]; then
+    echo "The inbox header did not render" >&2
     exit 1
 fi
-echo "Header drag moved window from $before to $after"
+
+before=$(origin)
+for ((attempt=0; attempt<5; attempt++)); do
+    xdotool mousemove --window "$window" 380 32 sleep 0.2 mousedown 1 sleep 0.3 \
+        mousemove_relative -- 12 10 sleep 0.3 mousemove_relative -- 70 40 sleep 0.3 mouseup 1
+    after=$(origin)
+    if [[ "$before" != "$after" ]]; then
+        echo "Header drag moved window from $before to $after"
+        exit 0
+    fi
+done
+echo "Dragging the rendered inbox header left the window at $before" >&2
+exit 1
