@@ -17,6 +17,7 @@ import (
 	"unsafe"
 
 	"github.com/vinitkumar/github-pr-attention/internal/github"
+	"github.com/vinitkumar/github-pr-attention/internal/update"
 )
 
 type request struct {
@@ -92,6 +93,17 @@ func execute(input string) reply {
 	var req request
 	if err := json.Unmarshal([]byte(input), &req); err != nil {
 		return reply{Error: err.Error()}
+	}
+	// Public release checks also work before GitHub sign-in.
+	if req.Operation == "auto_update" {
+		if !update.Automatic() {
+			return reply{Data: ""}
+		}
+		tag, err := update.Upgrade(context.Background(), update.Desktop)
+		if err != nil {
+			return reply{Error: err.Error()}
+		}
+		return reply{Data: tag}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

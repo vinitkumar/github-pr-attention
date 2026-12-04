@@ -157,6 +157,10 @@ struct Request<'a> {
     head: &'a str,
 }
 
+pub(super) fn auto_update() -> Result<String, String> {
+    call(&serde_json::json!({"operation": "auto_update"}))
+}
+
 pub(super) fn inbox() -> Result<Vec<Pull>, String> {
     call(&serde_json::json!({"operation": "inbox"}))
 }

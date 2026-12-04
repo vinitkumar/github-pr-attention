@@ -38,6 +38,7 @@ struct Inbox {
     focus: FocusHandle,
     syncing: bool,
     inbox_error: Option<String>,
+    update_notice: Option<String>,
     detail: Load<Detail>,
     files: Load<Vec<File>>,
     expanded: Option<usize>,
@@ -80,6 +81,7 @@ impl Inbox {
             focus,
             syncing: false,
             inbox_error: None,
+            update_notice: None,
             detail: Load::Idle,
             files: Load::Idle,
             expanded: None,
@@ -90,6 +92,13 @@ impl Inbox {
             feedback: None,
         };
         inbox.refresh(cx);
+        Self::background(cx, github::auto_update, |this, result, _| {
+            this.update_notice = match result {
+                Ok(tag) if tag.is_empty() => None,
+                Ok(tag) => Some(format!("Installed {tag}. Reopen PR Attention to use it.")),
+                Err(error) => Some(format!("Update failed: {error}")),
+            };
+        });
         inbox
     }
 

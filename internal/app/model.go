@@ -52,8 +52,12 @@ const (
 	composeRequestChanges
 )
 
+// UpdateNotice reports background upgrades independently of inbox refreshes.
+type UpdateNotice string
+
 type Model struct {
-	client githubClient
+	updateNotice UpdateNotice
+	client       githubClient
 
 	mode       viewMode
 	prs        []github.PullRequest
@@ -123,6 +127,9 @@ func (m Model) Init() tea.Cmd {
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case UpdateNotice:
+		m.updateNotice = msg
+		return m, nil
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
@@ -815,6 +822,9 @@ func (m Model) headerView() string {
 
 	status := statusStyle.Render(mode + " / " + m.status)
 	header := lipgloss.JoinHorizontal(lipgloss.Center, left, "  ", status)
+	if m.updateNotice != "" {
+		header += "  " + string(m.updateNotice)
+	}
 	if m.err != nil {
 		return lipgloss.JoinVertical(
 			lipgloss.Left,

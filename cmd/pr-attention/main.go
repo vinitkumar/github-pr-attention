@@ -12,6 +12,7 @@ import (
 	"github.com/vinitkumar/github-pr-attention/internal/app"
 	"github.com/vinitkumar/github-pr-attention/internal/github"
 	"github.com/vinitkumar/github-pr-attention/internal/report"
+	"github.com/vinitkumar/github-pr-attention/internal/update"
 )
 
 type pullRequestLister interface {
@@ -21,7 +22,27 @@ type pullRequestLister interface {
 func main() {
 	format := flag.String("format", "tui", "output format: tui, text, or json")
 	limit := flag.Int("limit", 0, "maximum number of pull requests to show in text or json output")
+	upgrade := flag.Bool("update", false, "install the latest stable CLI release")
+	showVersion := flag.Bool("version", false, "print the installed CLI version")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(update.Version())
+		return
+	}
+	if *upgrade {
+		tag, err := update.Upgrade(context.Background(), update.CLI)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Update failed:", err)
+			os.Exit(1)
+		}
+		if tag == "" {
+			fmt.Println("Already up to date:", update.Version())
+			return
+		}
+		fmt.Println("Installed", tag)
+		return
+	}
 
 	token := os.Getenv("GITHUB_TOKEN")
 	if token == "" {
@@ -42,7 +63,25 @@ func main() {
 	}
 
 	program := tea.NewProgram(app.New(client), tea.WithAltScreen())
-	if _, err := program.Run(); err != nil {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if !update.Automatic() {
+			return
+		}
+		tag, err := update.Upgrade(ctx, update.CLI)
+		switch {
+		case err != nil:
+			program.Send(app.UpdateNotice("Update failed: " + err.Error()))
+		case tag != "":
+			program.Send(app.UpdateNotice("Installed " + tag + ". Restart to use it."))
+		}
+	}()
+	_, err := program.Run()
+	cancel()
+	<-done
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "pr-attention failed: %v\n", err)
 		os.Exit(1)
 	}

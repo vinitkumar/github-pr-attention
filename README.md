@@ -12,7 +12,22 @@ Download the macOS ZIP or Linux AppImage for your architecture from the
 [GitHub releases](https://github.com/vinitkumar/github-pr-attention/releases).
 On macOS, unzip and move PR Attention to Applications. The macOS builds are
 ad-hoc signed. On Linux, make the AppImage executable and launch it on a
-Vulkan-capable X11 or Wayland desktop.
+Vulkan-capable X11 or Wayland desktop with the system `libxkbcommon` and
+`libxkbcommon-x11` runtime libraries. Drag the inbox header to move the window.
+
+The desktop app follows your system’s light or dark appearance, including changes
+while the window is open. The terminal inbox uses your terminal background.
+
+### Updates
+
+Release builds check for the latest stable GitHub release when you open the
+desktop app or terminal inbox. A newer version downloads in the background.
+The updater verifies its SHA-256 digest and replaces the installed app. Reopen
+the app to use the update. The installation directory must be writable.
+
+Run `pr-attention --update` for an immediate CLI upgrade or `pr-attention --version`
+to print the installed version. Set `PR_ATTENTION_AUTO_UPDATE=0` to disable
+startup checks. Source builds and scripted reports skip automatic updates.
 
 ### Building on macOS
 

@@ -57,12 +57,13 @@ jobs:
 
       - name: Build binary
         env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags="-s -w" -o "dist/pr-attention" ./cmd/pr-attention
+          go build -trimpath -ldflags="-s -w -X github.com/vinitkumar/github-pr-attention/internal/update.version=$TAG_NAME" -o "dist/pr-attention" ./cmd/pr-attention
 
       - name: Package binary
         env:

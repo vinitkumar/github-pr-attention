@@ -1,5 +1,11 @@
 name: Desktop bundles
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+env:
+  PR_ATTENTION_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
 
 permissions:
   contents: read
@@ -77,3 +83,23 @@ jobs:
           name: macos-${{ matrix.arch }}
           path: PR-Attention-macOS-*.zip
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: [linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload verified desktop bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cd dist
+          sha256sum *.AppImage *.zip > SHA256SUMS
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" *.AppImage *.zip SHA256SUMS --clobber

@@ -491,6 +491,9 @@ impl Render for Inbox {
                 self.inbox_error.as_ref().filter(|_| !self.pulls.is_empty()),
                 |d, e| d.child(div().px_4().py_2().child(format!("Refresh failed. {e}"))),
             )
+            .when_some(self.update_notice.clone(), |d, status| {
+                d.child(div().px_4().py_2().bg(cx.theme().muted).child(status))
+            })
             .when_some(self.feedback.clone(), |d, status| {
                 d.child(div().px_4().py_2().bg(cx.theme().muted).child(status))
             })

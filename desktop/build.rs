@@ -4,12 +4,18 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed=bridge");
     println!("cargo:rerun-if-changed=../internal/github");
+    println!("cargo:rerun-if-changed=../internal/update");
     println!("cargo:rerun-if-changed=../go.mod");
+    println!("cargo:rerun-if-changed=../go.sum");
+    println!("cargo:rerun-if-env-changed=PR_ATTENTION_VERSION");
+    let version = env::var("PR_ATTENTION_VERSION").unwrap_or_else(|_| "dev".into());
 
     // Link the existing GitHub client into the app so Finder launches a single executable.
     let archive = out.join("libattention.a");
     let status = Command::new("go")
-        .args(["build", "-buildmode=c-archive", "-trimpath", "-o"])
+        .args(["build", "-buildmode=c-archive", "-trimpath"])
+        .arg(format!("-ldflags=-X github.com/vinitkumar/github-pr-attention/internal/update.version={version}"))
+        .arg("-o")
         .arg(&archive)
         .arg("./bridge")
         .status()

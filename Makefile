@@ -24,5 +24,8 @@ desktop:
 	@mkdir -p "$(APP)/MacOS" "$(APP)/Resources"
 	cp "$(DESKTOP)/target/$(if $(filter dev,$(PROFILE)),debug,$(PROFILE))/pr-attention-desktop" "$(APP)/MacOS/"
 	cp "$(DESKTOP)/Info.plist" "$(APP)/"
+	@if [ -n "$$PR_ATTENTION_VERSION" ] && [ "$$PR_ATTENTION_VERSION" != dev ]; then \
+		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $${PR_ATTENTION_VERSION#v}" "$(APP)/Info.plist"; \
+	fi
 	cp "$(DESKTOP)/AppIcon.icns" "$(APP)/Resources/"
 	codesign --force --sign - "$(APP:/Contents=)"
