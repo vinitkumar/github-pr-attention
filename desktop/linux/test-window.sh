@@ -18,8 +18,8 @@ origin() {
 # Wait for the purple inbox icon in the actual client window.
 ready=0
 for ((attempt=0; attempt<40; attempt++)); do
-    ready=$(import -window "$window" -crop 72x60+10+8 +repage \
-        -fx 'b>0.6 && b>r+0.18 && b>g+0.22 ? 1 : 0' -format '%[fx:maxima]' info:)
+    ready=$(import -window "$window" -crop 72x60+10+8 +repage miff:- |
+        convert miff:- -fx 'b>0.6 && b>r+0.18 && b>g+0.22 ? 1 : 0' -format '%[fx:maxima]' info:)
     [[ "$ready" == 1 ]] && break
     sleep 0.5
 done
