@@ -6,7 +6,7 @@ mod view;
 use github::{Action, Detail, File, Pull, Reason};
 use gpui::{prelude::*, *};
 use gpui_component::{
-    Root,
+    Root, Theme,
     input::{InputEvent, InputState},
 };
 
@@ -320,6 +320,12 @@ fn main() {
                     ..Default::default()
                 },
                 |window, cx| {
+                    Theme::sync_system_appearance(Some(window), cx);
+                    window
+                        .observe_window_appearance(|window, cx| {
+                            Theme::sync_system_appearance(Some(window), cx);
+                        })
+                        .detach();
                     let view = cx.new(|cx| Inbox::new(window, cx));
                     cx.new(|cx| Root::new(view, window, cx))
                 },
