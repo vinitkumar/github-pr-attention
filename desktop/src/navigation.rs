@@ -25,7 +25,11 @@ fn reason_tone(reason: Reason) -> Tone {
 }
 
 impl Inbox {
-    pub(super) fn masthead(&self, cx: &mut Context<Self>) -> Div {
+    pub(super) fn masthead(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let linux = cfg!(target_os = "linux");
+        let client_frame = linux
+            && matches!(window.window_decorations(), Decorations::Client { .. })
+            && !window.is_fullscreen();
         let mark = row()
             .justify_center()
             .size(px(32.))
@@ -37,7 +41,8 @@ impl Inbox {
             ))
             .text_color(white())
             .child(icon(IconName::Inbox, 19.));
-        row()
+        let header = row()
+            .w_full()
             .h(px(64.))
             .flex_shrink_0()
             .px_5()
@@ -47,6 +52,14 @@ impl Inbox {
             .border_color(line(cx))
             .child(
                 row()
+                    .flex_1()
+                    .h_full()
+                    // Some window managers omit their frame even in server-decorated mode.
+                    .when(linux && !client_frame, |d| {
+                        d.on_mouse_down(MouseButton::Left, |_, window, _| {
+                            window.start_window_move()
+                        })
+                    })
                     .gap_3()
                     .child(mark)
                     .child(
@@ -76,7 +89,15 @@ impl Inbox {
                 })
                 .disabled(self.syncing || self.compose.is_some())
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-            )
+            );
+        if client_frame {
+            return gpui_component::TitleBar::new()
+                .h(px(64.))
+                .pl_0()
+                .child(header)
+                .into_any_element();
+        }
+        header.into_any_element()
     }
 
     pub(super) fn queues(&self, layout: Layout, cx: &mut Context<Self>) -> Div {

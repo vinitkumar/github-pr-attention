@@ -23,7 +23,9 @@ cd "$work"
 "$tool" --appimage-extract >/dev/null
 export OUTPUT="$target/PR-Attention-linux-$arch.AppImage"
 export APPIMAGE_EXTRACT_AND_RUN=1
+# Use the host keyboard parser with its matching X11 Compose tables.
 "$work/squashfs-root/AppRun" --appdir "$work/AppDir" \
+    --exclude-library='libxkbcommon.so.*' --exclude-library='libxkbcommon-x11.so.*' \
     --executable "$target/release/pr-attention-desktop" \
     --desktop-file "$target/../linux/pr-attention.desktop" \
     --icon-file "$target/../linux/pr-attention.png" --output appimage

@@ -25,22 +25,21 @@ jobs:
       - name: Install build and rendering dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang libclang-dev cmake pkg-config libasound2-dev libfontconfig-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev libvulkan-dev libzstd-dev xvfb xdotool xauth dbus-x11 mesa-vulkan-drivers file squashfs-tools
+          sudo apt-get install -y build-essential clang libclang-dev cmake pkg-config libasound2-dev libfontconfig-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev libvulkan-dev libzstd-dev xvfb openbox x11-utils xdotool xauth dbus-x11 mesa-vulkan-drivers file squashfs-tools
       - run: go test ./...
       - run: cargo test --manifest-path desktop/Cargo.toml --locked --release
       - run: desktop/linux/package.sh
-      - name: Confirm the packaged app opens an X11 window
+      - name: Verify the packaged app and drag its X11 window
         run: |
           mkdir -p "$RUNNER_TEMP/smoke"
           cd "$RUNNER_TEMP/smoke"
           "$GITHUB_WORKSPACE/desktop/target/PR-Attention-linux-${{ matrix.arch }}.AppImage" --appimage-extract >/dev/null
-          xvfb-run -a dbus-run-session -- bash -eu -c '
-            ./squashfs-root/AppRun &
-            app=$!
-            trap "kill $app 2>/dev/null || true" EXIT
-            timeout 40 xdotool search --sync --onlyvisible --name "^PR Attention$"
-            kill -0 "$app"
-          '
+          if compgen -G 'squashfs-root/usr/lib/libxkbcommon*.so*' >/dev/null; then
+            echo "The AppImage must use the host keyboard libraries" >&2
+            exit 1
+          fi
+          xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- \
+            "$GITHUB_WORKSPACE/desktop/linux/test-window.sh" ./squashfs-root/AppRun
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}

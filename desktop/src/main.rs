@@ -312,6 +312,9 @@ fn main() {
                         title: Some("PR Attention".into()),
                         ..Default::default()
                     }),
+                    // The GPUI root draws the border when the compositor grants client decorations.
+                    #[cfg(target_os = "linux")]
+                    window_decorations: Some(WindowDecorations::Client),
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(size(px(820.), px(540.))),
                     ..Default::default()

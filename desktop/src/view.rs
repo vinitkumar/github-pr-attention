@@ -483,7 +483,7 @@ impl Render for Inbox {
             }))
             .on_action(cx.listener(|this, _: &NextPull, _, cx| this.step(1, cx)))
             .on_action(cx.listener(|this, _: &PreviousPull, _, cx| this.step(-1, cx)))
-            .child(self.masthead(cx))
+            .child(self.masthead(window, cx))
             .when(layout == Layout::Compact, |d| {
                 d.child(self.queues(layout, cx))
             })
